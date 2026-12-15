@@ -14,14 +14,24 @@ button{background:#ffedcf;color:#183963;border-radius:2em;padding:.65em 1.5em;bo
 (async()=>{
  const protectedLink=true,parts=[["data/5750433503d17441d07e.bin",4194304],["data/f5e9c2e16daa04ba17df.bin",4194304],["data/67d53f9bf595775697d5.bin",4194304],["data/02cd0183f9f372f878b7.bin",4194304],["data/a140f99185d529080230.bin",4194304],["data/020d88808d6423db7f3d.bin",4194304],["data/b98485ef4d895622bd54.bin",4194304],["data/feff6bb64e3ba1e0fb20.bin",878549]],label=document.getElementById('progress');
  const token=location.hash.slice(1);
+ if(protectedLink)addEventListener('hashchange',()=>location.reload(),{once:true});
  const total=parts.reduce((n,x)=>n+x[1],0);
  let secret=null,loaded=0;
  const fetchPiece=async(file)=>{
-  const r=await fetch(file,{referrerPolicy:'no-referrer'});
-  if(!r.ok)throw new Error('load');
-  const bytes=new Uint8Array(await r.arrayBuffer());
-  if(!secret)return bytes;
-  return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)},secret,bytes.subarray(12)))
+  for(let attempt=0;attempt<4;attempt++){
+   const controller=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),65000);
+   try{
+    const r=await fetch(file,{referrerPolicy:'no-referrer',signal:controller.signal,cache:attempt?'reload':'default'});
+    if(!r.ok)throw new Error('load');
+    const bytes=new Uint8Array(await r.arrayBuffer());
+    if(!secret)return bytes;
+    return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)},secret,bytes.subarray(12)))
+   }catch(e){
+    if(e.name==='OperationError'||attempt===3)throw e;
+    await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)))
+   }finally{clearTimeout(timer)}
+  }
  };
  if(protectedLink&&!/^[\w-]{43}$/.test(token)){label.textContent='请打开完整链接';return}
  try{

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive,noimageindex"><meta name="referrer" content="no-referrer">
+<title>XIAOYI</title>
+<style>
+body{background:radial-gradient(ellipse at 50% 115%,#4889b9,#0c2349 59%,#07132a);color:#fff1cd;min-height:100vh;min-height:100svh;display:grid;place-items:center;text-align:center;margin:0;font:15px system-ui}
+svg{width:74px;height:74px;filter:drop-shadow(0 0 10px #ffd27c88);animation:light 2.4s ease-in-out infinite}
+@keyframes light{50%{filter:drop-shadow(0 0 24px #fff1c7);transform:scale(1.06)}}
+p{margin:1.1em 0;font-size:14px;letter-spacing:.18em;color:#deefff}
+button{background:#ffedcf;color:#183963;border-radius:2em;padding:.65em 1.5em;border:0;cursor:pointer}
+</style></head><body><div><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#ffdfad" d="M50 0Q54 44 96 50Q54 56 50 100Q46 56 4 50Q46 44 50 0"/><path fill="#fffdf2" d="M50 17Q53 46 82 50Q53 54 50 83Q47 54 18 50Q47 46 50 17"/><path fill="#fff2d8" d="M84 9l2 9 9 2-9 2-2 9-2-9-9-2 9-2zM15 71l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg><p id="progress" aria-live="polite">0%</p><button hidden onclick="location.reload()">重试</button></div>
+<script>
+(async()=>{
+ const protectedLink=true,parts=[["data/5750433503d17441d07e.bin",4194304],["data/f5e9c2e16daa04ba17df.bin",4194304],["data/67d53f9bf595775697d5.bin",4194304],["data/02cd0183f9f372f878b7.bin",4194304],["data/a140f99185d529080230.bin",4194304],["data/020d88808d6423db7f3d.bin",4194304],["data/b98485ef4d895622bd54.bin",4194304],["data/feff6bb64e3ba1e0fb20.bin",878549]],label=document.getElementById('progress');
+ const token=location.hash.slice(1);
+ const total=parts.reduce((n,x)=>n+x[1],0);
+ let secret=null,loaded=0;
+ const fetchPiece=async(file)=>{
+  const r=await fetch(file,{referrerPolicy:'no-referrer'});
+  if(!r.ok)throw new Error('load');
+  const bytes=new Uint8Array(await r.arrayBuffer());
+  if(!secret)return bytes;
+  return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)},secret,bytes.subarray(12)))
+ };
+ if(protectedLink&&!/^[\w-]{43}$/.test(token)){label.textContent='请打开完整链接';return}
+ try{
+  if(protectedLink){
+   const bytes=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+   secret=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt'])
+  }
+  const data=[],cache=new Map();
+  let next=0;
+  async function worker(){
+   while(next<parts.length){
+    const i=next++,[file,n]=parts[i];
+    data[i]=await fetchPiece(file);
+    loaded+=n;label.textContent=Math.floor(loaded*98/total)+'%'
+   }
+  }
+  await Promise.all([worker(),worker(),worker()]);
+  const stream=new Blob(data).stream().pipeThrough(new DecompressionStream('gzip'));
+  data.length=0;
+  const page=await new Response(stream).text();
+  label.textContent='100%';
+  window.xyPhoto=(file)=>{
+   if(!cache.has(file))cache.set(file,fetchPiece(file).then(raw=>URL.createObjectURL(new Blob([raw],{type:'image/jpeg'}))).catch(e=>{cache.delete(file);throw e}));
+   return cache.get(file)
+  };
+  document.open();document.write(page);document.close()
+ }catch(e){
+  if(e.name==='OperationError'){label.textContent='请检查链接是否完整';return}
+  label.textContent=window.DecompressionStream?'加载中断':'请使用新版浏览器';
+  document.querySelector('button').hidden=false
+ }
+})();
+</script></body></html>
